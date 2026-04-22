@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل الدخول - برنامج تحليل الأشعة</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: url('/static/background.jpg') no-repeat center center fixed;
+            background-size: cover;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+        }
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 0;
+        }
+        .login-container {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(15px);
+            border-radius: 30px;
+            padding: 40px;
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+            z-index: 1;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            animation: fadeInUp 0.6s ease;
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .logo-icon { font-size: 60px; margin-bottom: 15px; }
+        .login-container h1 { font-size: 24px; color: white; margin-bottom: 8px; }
+        .login-container p { color: rgba(255,255,255,0.8); font-size: 14px; margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; text-align: right; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: white; font-size: 14px; }
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 30px;
+            font-size: 14px;
+            color: white;
+        }
+        .form-group input::placeholder { color: rgba(255,255,255,0.6); }
+        .form-group input:focus { outline: none; background: rgba(255,255,255,0.3); }
+        .login-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: all 0.3s;
+        }
+        .login-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .footer { margin-top: 25px; color: rgba(255,255,255,0.5); font-size: 11px; }
+        .error { background: rgba(239,68,68,0.3); color: #fff; padding: 10px; border-radius: 12px; margin-bottom: 20px; display: none; }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="logo-icon">🏥</div>
+        <h1>برنامج تحليل الأشعة</h1>
+        <p>Chest X-Ray AI Diagnosis</p>
+        <div class="error" id="errorMsg"></div>
+        <div class="form-group">
+            <label>👤 الاسم الكامل</label>
+            <input type="text" id="userName" placeholder="أدخل اسمك">
+        </div>
+        <div class="form-group">
+            <label>📅 العمر</label>
+            <input type="number" id="userAge" placeholder="أدخل عمرك">
+        </div>
+        <button class="login-btn" onclick="login()">🚀 دخول إلى النظام</button>
+        <div class="footer"><p>⚠️ التشخيص الأولي فقط</p></div>
+    </div>
+    <script>
+        function login() {
+            let name = document.getElementById('userName').value.trim();
+            let age = document.getElementById('userAge').value.trim();
+            if (!name) { showError('يرجى إدخال الاسم'); return; }
+            if (!age || parseInt(age) < 1 || parseInt(age) > 120) { showError('يرجى إدخال عمر صحيح'); return; }
+            localStorage.setItem('patient_name', name);
+            localStorage.setItem('patient_age', age);
+            window.location.href = '/dashboard';
+        }
+        function showError(msg) {
+            let errorDiv = document.getElementById('errorMsg');
+            errorDiv.innerHTML = msg;
+            errorDiv.style.display = 'block';
+            setTimeout(() => { errorDiv.style.display = 'none'; }, 3000);
+        }
+    </script>
+</body>
+</html>

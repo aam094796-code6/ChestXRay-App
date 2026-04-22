@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحليل - برنامج تحليل الأشعة</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: url('/static/background.jpg') no-repeat center center fixed;
+            background-size: cover;
+            min-height: 100vh;
+            position: relative;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 0;
+        }
+        
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, rgba(30,58,138,0.9), rgba(59,130,246,0.9));
+            backdrop-filter: blur(10px);
+            padding: 15px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .header h1 { color: white; font-size: 22px; }
+        .user-info { display: flex; gap: 20px; align-items: center; color: white; }
+        .logout-btn { background: #dc2626; color: white; border: none; padding: 6px 15px; border-radius: 20px; cursor: pointer; }
+        .help-btn { background: #f59e0b; color: white; border: none; padding: 6px 15px; border-radius: 20px; cursor: pointer; margin-left: 10px; }
+        
+        /* Container */
+        .container { max-width: 1400px; margin: 30px auto; padding: 0 20px; position: relative; z-index: 1; }
+        .main-grid { display: grid; grid-template-columns: 350px 1fr; gap: 25px; }
+        
+        /* Cards */
+        .card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .card h2 { color: white; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.3); padding-bottom: 10px; }
+        
+        /* Upload Zone */
+        .upload-zone {
+            border: 2px dashed rgba(255,255,255,0.5);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-zone:hover { border-color: white; background: rgba(255,255,255,0.1); }
+        .upload-icon { font-size: 48px; margin-bottom: 10px; }
+        .upload-zone p { color: white; }
+        .preview-image { max-width: 200px; border-radius: 15px; margin-top: 15px; border: 2px solid white; }
+        
+        /* Buttons */
+        .analyze-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 30px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+        .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .print-btn, .pdf-btn {
+            flex: 1;
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 8px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .print-btn:hover, .pdf-btn:hover { background: rgba(255,255,255,0.3); transform: translateY(-2px); }
+        
+        /* Loading */
+        .loading { display: none; text-align: center; padding: 20px; }
+        .spinner { width: 40px; height: 40px; margin: 0 auto; border: 3px solid rgba(255,255,255,0.3); border-top: 3px solid white; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        /* Result Area */
+        .result-area { display: none; margin-top: 20px; }
+        .prediction-title { font-size: 32px; font-weight: bold; text-align: center; margin-bottom: 10px; }
+        .risk-indicator { text-align: center; padding: 8px; border-radius: 30px; margin: 10px 0; font-weight: bold; }
+        .confidence { text-align: center; font-size: 18px; margin-bottom: 15px; }
+        
+        /* Progress Bars */
+        .progress-bar { height: 10px; background: rgba(255,255,255,0.2); border-radius: 5px; overflow: hidden; margin-top: 5px; }
+        .progress-fill { height: 100%; transition: width 0.8s ease; border-radius: 5px; }
+        .result-item { margin-bottom: 15px; }
+        .disease-name { font-weight: bold; margin-bottom: 5px; }
+        
+        /* Colors */
+        .normal-color { color: #10b981; }
+        .covid-color { color: #ef4444; }
+        .pneumonia-color { color: #f59e0b; }
+        .tuberculosis-color { color: #8b5cf6; }
+        .fill-normal { background: linear-gradient(90deg, #10b981, #34d399); }
+        .fill-covid { background: linear-gradient(90deg, #ef4444, #f87171); }
+        .fill-pneumonia { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+        .fill-tuberculosis { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+        
+        /* Instruction Box */
+        .instruction-box {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 15px;
+            background: rgba(255,255,255,0.1);
+        }
+        .instruction-box h4 { margin-bottom: 10px; color: #fbbf24; }
+        .instruction-box ul { padding-right: 20px; line-height: 1.6; color: rgba(255,255,255,0.9); }
+        
+        /* History */
+        .history-item {
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .history-item:hover { background: rgba(255,255,255,0.2); transform: translateX(-3px); }
+        .clear-btn { background: #dc2626; color: white; border: none; padding: 8px 15px; border-radius: 20px; cursor: pointer; margin-top: 10px; width: 100%; }
+        
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: rgba(255,255,255,0.95);
+            border-radius: 20px;
+            padding: 25px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .close-modal { background: none; border: none; font-size: 24px; cursor: pointer; }
+        .doctor-card {
+            background: #f1f5f9;
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-right: 3px solid #3b82f6;
+        }
+        
+        .footer { text-align: center; margin-top: 30px; padding: 15px; color: rgba(255,255,255,0.6); font-size: 12px; }
+        
+        @media (max-width: 850px) { .main-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>🏥 برنامج تحليل الأشعة</h1>
+    <div>
+        <button class="help-btn" onclick="openHelp()">🆘 المساعدة</button>
+        <button class="logout-btn" onclick="logout()">خروج</button>
+    </div>
+    <div class="user-info">
+        <span>👤 <span id="userName"></span></span>
+        <span>📅 <span id="userAge"></span> سنة</span>
+    </div>
+</div>
+
+<div class="container">
+    <div class="main-grid">
+        <!-- Left Column - History -->
+        <div class="card">
+            <h2>📋 سجل الفحوصات</h2>
+            <div id="historyList"></div>
+            <button class="clear-btn" onclick="clearHistory()">🗑️ مسح الكل</button>
+        </div>
+
+        <!-- Right Column - Analysis -->
+        <div>
+            <div class="card">
+                <h2>📤 فحص جديد</h2>
+                <div class="upload-zone" id="uploadZone">
+                    <div class="upload-icon">📸</div>
+                    <p>اسحب الصورة هنا أو اضغط للاختيار</p>
+                    <p style="font-size:12px;">يدعم: JPG, PNG, JPEG</p>
+                    <input type="file" id="fileInput" hidden accept="image/*">
+                </div>
+                <div id="preview"></div>
+                <button class="analyze-btn" id="analyzeBtn" disabled onclick="analyze()">🔬 بدء التحليل</button>
+                <div class="loading" id="loading"><div class="spinner"></div><p>جاري التحليل...</p></div>
+            </div>
+
+            <div id="resultArea" class="result-area">
+                <div class="card">
+                    <div class="prediction-title" id="predictionTitle"></div>
+                    <div class="risk-indicator" id="riskIndicator"></div>
+                    <div class="confidence" id="confidenceText"></div>
+                    <div id="resultsBars"></div>
+                    <div class="instruction-box" id="instructionBox">
+                        <h4 id="insTitle"></h4>
+                        <ul id="insList"></ul>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="print-btn" onclick="printReport()">🖨️ طباعة التقرير</button>
+                        <button class="pdf-btn" onclick="downloadPDF()">📄 تحميل PDF</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="footer"><p>⚠️ هذا النظام للتشخيص الأولي فقط - يرجى استشارة الطبيب المختص</p></div>
+</div>
+
+<!-- Help Modal -->
+<div class="modal" id="helpModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>🆘 المساعدة والإرشاد</h2>
+            <button class="close-modal" onclick="closeHelp()">✕</button>
+        </div>
+        <h3>🏥 مستشفيات متخصصة</h3>
+        <div class="doctor-card"><strong>🏥 مستشفى الصدر - العباسية</strong><br>📞 02-23456789<br>📍 القاهرة - العباسية</div>
+        <div class="doctor-card"><strong>🏥 مستشفى جامعة عين شمس</strong><br>📞 02-26854321<br>📍 القاهرة - العباسية</div>
+        <div class="doctor-card"><strong>🏥 مركز القلب والصدر - المعادي</strong><br>📞 02-25234567<br>📍 القاهرة - المعادي</div>
+        <h3>👨‍⚕️ أطباء متخصصون</h3>
+        <div class="doctor-card"><strong>👨‍⚕️ د. أحمد محمود حسن</strong><br>📞 01223456789<br>استشاري أمراض الصدر - مدينة نصر</div>
+        <div class="doctor-card"><strong>👩‍⚕️ د. فاطمة الزهراء علي</strong><br>📞 01112345678<br>استشاري أمراض الصدر - الزمالك</div>
+        <div class="doctor-card"><strong>👨‍⚕️ د. عمر سامي عبدالله</strong><br>📞 01098765432<br>أستاذ أمراض الصدر - جامعة القاهرة</div>
+        <h3>📞 أرقام الطوارئ</h3>
+        <div class="doctor-card"><strong>🚑 الإسعاف الوطني</strong><br>📞 123</div>
+        <div class="doctor-card"><strong>🏥 وزارة الصحة</strong><br>📞 105</div>
+    </div>
+</div>
+
+<script>
+    let currentImage = null;
+    let currentResultData = null;
+    let history = JSON.parse(localStorage.getItem('xray_history') || '[]');
+    let userName = localStorage.getItem('patient_name');
+    let userAge = localStorage.getItem('patient_age');
+    
+    if (!userName || !userAge) window.location.href = '/';
+    document.getElementById('userName').innerText = userName;
+    document.getElementById('userAge').innerText = userAge;
+    
+    function logout() { localStorage.clear(); window.location.href = '/'; }
+    function openHelp() { document.getElementById('helpModal').style.display = 'flex'; }
+    function closeHelp() { document.getElementById('helpModal').style.display = 'none'; }
+    
+    function getDiseaseClass(disease) {
+        switch(disease) {
+            case 'Normal': return 'normal-color';
+            case 'COVID-19': return 'covid-color';
+            case 'Pneumonia': return 'pneumonia-color';
+            case 'Tuberculosis': return 'tuberculosis-color';
+            default: return '';
+        }
+    }
+    
+    function getFillClass(disease) {
+        switch(disease) {
+            case 'Normal': return 'fill-normal';
+            case 'COVID-19': return 'fill-covid';
+            case 'Pneumonia': return 'fill-pneumonia';
+            case 'Tuberculosis': return 'fill-tuberculosis';
+            default: return '';
+        }
+    }
+    
+    function getRiskLevel(confidence, disease) {
+        if (disease === 'Normal') return { level: 'منخفض', color: '#10b981', icon: '🟢' };
+        if (confidence > 80) return { level: 'مرتفع', color: '#ef4444', icon: '🔴' };
+        if (confidence > 50) return { level: 'متوسط', color: '#f59e0b', icon: '🟡' };
+        return { level: 'منخفض', color: '#10b981', icon: '🟢' };
+    }
+    
+    function getInstructions(disease) {
+        const instructions = {
+            'Normal': { title: '✅ الرئتان تبدوان بحالة جيدة', list: [
+                'لا توجد علامات واضحة للعدوى في صورة الأشعة الحالية.',
+                'استمر في اتباع نمط حياة صحي وشرب السوائل.',
+                'إذا كنت تعاني من أعراض تنفسية، استشر طبيبك رغم النتيجة السليمة.'
+            ]},
+            'COVID-19': { title: '🚨 تعليمات عاجلة (اشتباه كوفيد-19)', list: [
+                'اعزل نفسك فوراً عن أفراد الأسرة لتجنب العدوى.',
+                'قم بإجراء مسحة (PCR) للتأكد من الحالة.',
+                'راقب مستوى الأكسجين في الدم باستخدام جهاز Pulse Oximeter.',
+                'توجه لأقرب مستشفى في حال الشعور بضيق تنفس شديد.'
+            ]},
+            'Pneumonia': { title: '⚠️ إرشادات طبية هامة (اشتباه التهاب رئوي)', list: [
+                'قم بزيارة طبيب الصدر في أقرب وقت لإجراء الفحوصات السريرية.',
+                'لا تتناول أي مضادات حيوية بدون وصفة طبية دقيقة.',
+                'احصل على قسط كافٍ من الراحة وتناول سوائل دافئة.',
+                'تابع درجة حرارتك باستمرار.'
+            ]},
+            'Tuberculosis': { title: '⚠️ إرشادات طبية هامة (اشتباه سل)', list: [
+                'يجب مراجعة طبيب صدرية متخصص فوراً لعمل الفحوصات اللازمة.',
+                'قم بعمل اختبار (Mantoux) أو تحليل البلغم للتأكد.',
+                'اتبع تعليمات الطبيب بدقة لأن العلاج يحتاج لفترة طويلة.',
+                'تجنب الأماكن المزدحمة لحماية الآخرين.'
+            ]}
+        };
+        return instructions[disease] || instructions['Normal'];
+    }
+    
+    function saveHistory() {
+        localStorage.setItem('xray_history', JSON.stringify(history.slice(0,30)));
+        displayHistory();
+    }
+    
+    function displayHistory() {
+        let container = document.getElementById('historyList');
+        if(history.length===0){ container.innerHTML='<p style="color:rgba(255,255,255,0.6);">لا توجد فحوصات</p>'; return; }
+        container.innerHTML = history.map((item,idx)=>`
+            <div class="history-item" onclick="viewHistory(${idx})">
+                <div style="display:flex; justify-content:space-between;">
+                    <div><strong class="${getDiseaseClass(item.prediction)}">${item.prediction}</strong> - ${item.confidence.toFixed(1)}%</div>
+                </div>
+                <div style="font-size:11px; opacity:0.7;">${new Date(item.date).toLocaleString()}</div>
+            </div>
+        `).join('');
+    }
+    
+    function viewHistory(i) { let item=history[i]; showResult(item.prediction,item.confidence,item.all_results); }
+    
+    function showResult(pred,conf,all){
+        currentResultData = {prediction:pred,confidence:conf,all_results:all};
+        let risk = getRiskLevel(conf, pred);
+        let ins = getInstructions(pred);
+        
+        document.getElementById('predictionTitle').innerHTML = `<span class="${getDiseaseClass(pred)}">${pred}</span>`;
+        document.getElementById('riskIndicator').innerHTML = `${risk.icon} مستوى الخطر: ${risk.level} ${risk.icon}`;
+        document.getElementById('riskIndicator').style.background = `${risk.color}20`;
+        document.getElementById('riskIndicator').style.color = risk.color;
+        document.getElementById('confidenceText').innerHTML = `نسبة الثقة: ${conf.toFixed(1)}%`;
+        
+        let bars = '';
+        all.forEach(r => {
+            bars += `
+                <div class="result-item">
+                    <div class="disease-name ${getDiseaseClass(r.disease)}">${r.disease}</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill ${getFillClass(r.disease)}" style="width: ${r.confidence}%;"></div>
+                    </div>
+                    <div>${r.confidence.toFixed(1)}%</div>
+                </div>
+            `;
+        });
+        document.getElementById('resultsBars').innerHTML = bars;
+        
+        document.getElementById('insTitle').innerHTML = ins.title;
+        document.getElementById('insList').innerHTML = ins.list.map(i => `<li>${i}</li>`).join('');
+        
+        document.getElementById('resultArea').style.display = 'block';
+        document.getElementById('resultArea').scrollIntoView({ behavior: 'smooth' });
+    }
+    
+    function printReport() {
+        if (!currentResultData) { alert('لا توجد نتائج للطباعة'); return; }
+        let ins = getInstructions(currentResultData.prediction);
+        let risk = getRiskLevel(currentResultData.confidence, currentResultData.prediction);
+        let win = window.open('', '_blank');
+        win.document.write(`
+            <!DOCTYPE html>
+            <html dir="rtl">
+            <head><meta charset="UTF-8"><title>تقرير تشخيص أمراض الصدر</title>
+            <style>
+                body { font-family: Arial; padding: 40px; direction: rtl; }
+                .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #1a5f7a; padding-bottom: 20px; }
+                .header h1 { color: #1a5f7a; }
+                .patient-info { background: #f0f9ff; padding: 15px; border-radius: 15px; margin-bottom: 20px; }
+                .result-box { background: #e0f2fe; padding: 20px; border-radius: 15px; text-align: center; margin-bottom: 20px; }
+                .prediction { font-size: 28px; font-weight: bold; }
+                .risk { display: inline-block; padding: 5px 15px; border-radius: 20px; margin-top: 10px; }
+                table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+                th, td { padding: 10px; text-align: right; border-bottom: 1px solid #ddd; }
+                th { background: #1a5f7a; color: white; }
+                .progress-bg { background: #e0e0e0; border-radius: 10px; height: 20px; overflow: hidden; }
+                .progress-fill { height: 100%; border-radius: 10px; display: flex; align-items: center; justify-content: flex-end; padding-right: 5px; color: white; font-size: 12px; }
+                .instructions { background: #fef3c7; padding: 15px; border-radius: 15px; margin: 20px 0; border-right: 4px solid #f59e0b; }
+                .footer { text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 11px; color: #666; }
+                .normal { color: #10b981; } .covid { color: #ef4444; } .pneumonia { color: #f59e0b; } .tuberculosis { color: #8b5cf6; }
+            </style>
+            </head>
+            <body>
+            <div class="header"><h1>🏥 تقرير تشخيص أمراض الصدر</h1><p>نظام تحليل الأشعة بالذكاء الاصطناعي</p></div>
+            <div class="patient-info"><strong>المريض:</strong> ${userName} &nbsp; | &nbsp; <strong>العمر:</strong> ${userAge} سنة &nbsp; | &nbsp; <strong>التاريخ:</strong> ${new Date().toLocaleString('ar-EG')}</div>
+            <div class="result-box"><div class="prediction ${getDiseaseClass(currentResultData.prediction)}">${currentResultData.prediction}</div><div class="risk" style="background:${risk.color}20; color:${risk.color}">${risk.icon} مستوى الخطر: ${risk.level}</div><div>نسبة الثقة: ${currentResultData.confidence.toFixed(1)}%</div></div>
+            <h3>📊 تفاصيل التحليل</h3>
+            <table><thead><tr><th>المرض</th><th>نسبة الثقة</th><th>المستوى</th></tr></thead><tbody>
+            ${currentResultData.all_results.map(r => `<tr><td class="${getDiseaseClass(r.disease)}">${r.disease}</td><td>${r.confidence.toFixed(1)}%</td><td><div class="progress-bg"><div class="progress-fill ${getFillClass(r.disease)}" style="width:${r.confidence}%;">${r.confidence>30?r.confidence.toFixed(1)+'%':''}</div></div></td></tr>`).join('')}
+            </tbody></table>
+            <div class="instructions"><h3>💡 التوصيات الطبية</h3><ul>${ins.list.map(i => `<li>${i}</li>`).join('')}</ul></div>
+            <div class="footer"><p>⚠️ هذا التقرير للتشخيص الأولي فقط - يرجى استشارة الطبيب المختص</p><p>تم إنشاء هذا التقرير بواسطة برنامج تحليل الأشعة</p></div>
+            </body></html>
+        `);
+        win.document.close();
+        win.print();
+    }
+    
+    function downloadPDF() {
+        if (!currentResultData) { alert('لا توجد نتائج للتحميل'); return; }
+        let ins = getInstructions(currentResultData.prediction);
+        let risk = getRiskLevel(currentResultData.confidence, currentResultData.prediction);
+        let content = `
+            ═══════════════════════════════════════════════════
+                      🏥 تقرير تشخيص أمراض الصدر
+            ═══════════════════════════════════════════════════
+            
+            المريض: ${userName}
+            العمر: ${userAge} سنة
+            التاريخ: ${new Date().toLocaleString('ar-EG')}
+            
+            ═══════════════════════════════════════════════════
+            
+            التشخيص: ${currentResultData.prediction}
+            نسبة الثقة: ${currentResultData.confidence.toFixed(1)}%
+            مستوى الخطر: ${risk.level}
+            
+            ═══════════════════════════════════════════════════
+            تفاصيل النتائج:
+            ${currentResultData.all_results.map(r => `• ${r.disease}: ${r.confidence.toFixed(1)}%`).join('\\n')}
+            
+            ═══════════════════════════════════════════════════
+            التوصيات الطبية:
+            ${ins.list.map(i => `• ${i}`).join('\\n')}
+            
+            ═══════════════════════════════════════════════════
+            ⚠️ هذا التقرير للتشخيص الأولي فقط
+            ⚠️ يرجى استشارة الطبيب المختص
+            ═══════════════════════════════════════════════════
+        `;
+        let blob = new Blob([content], {type: 'text/plain'});
+        let link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `diagnosis_report_${new Date().toISOString().slice(0,19)}.txt`;
+        link.click();
+    }
+    
+    // Upload handling
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('fileInput');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    
+    uploadZone.onclick = () => fileInput.click();
+    uploadZone.ondragover = (e) => { e.preventDefault(); uploadZone.style.borderColor = 'white'; uploadZone.style.background = 'rgba(255,255,255,0.1)'; };
+    uploadZone.ondragleave = () => { uploadZone.style.borderColor = 'rgba(255,255,255,0.5)'; uploadZone.style.background = 'transparent'; };
+    uploadZone.ondrop = (e) => {
+        e.preventDefault();
+        uploadZone.style.borderColor = 'rgba(255,255,255,0.5)';
+        uploadZone.style.background = 'transparent';
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) handleFile(file);
+    };
+    fileInput.onchange = (e) => { if (fileInput.files[0]) handleFile(fileInput.files[0]); };
+    
+    function handleFile(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            currentImage = file;
+            document.getElementById('preview').innerHTML = `<img src="${e.target.result}" class="preview-image">`;
+            analyzeBtn.disabled = false;
+        };
+        reader.readAsDataURL(file);
+    }
+    
+    async function analyze() {
+        if (!currentImage) return;
+        analyzeBtn.disabled = true;
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('resultArea').style.display = 'none';
+        
+        const formData = new FormData();
+        formData.append('file', currentImage);
+        
+        try {
+            const response = await fetch('/predict', { method: 'POST', body: formData });
+            const data = await response.json();
+            history.unshift({
+                prediction: data.prediction,
+                confidence: data.confidence,
+                all_results: data.all_results,
+                date: new Date().toISOString()
+            });
+            saveHistory();
+            showResult(data.prediction, data.confidence, data.all_results);
+        } catch (error) {
+            alert('خطأ في الاتصال: ' + error.message);
+        } finally {
+            document.getElementById('loading').style.display = 'none';
+            analyzeBtn.disabled = false;
+        }
+    }
+    
+    function clearHistory() {
+        if (confirm('هل أنت متأكد من مسح كل الفحوصات؟')) {
+            history = [];
+            saveHistory();
+        }
+    }
+    
+    displayHistory();
+    window.onclick = function(event) { let modal = document.getElementById('helpModal'); if (event.target == modal) closeHelp(); }
+</script>
+</body>
+</html>
